@@ -144,3 +144,86 @@ async function changePin(){const p=prompt("New 6 digit PIN");
  if(!/^\d{6}$/.test(p||"")){alert("PIN must be 6 digits");return}
  data.pin=p;await save();alert("PIN changed")}
 </script></body></html>
+<style>
+.info{flex:1;min-width:0}
+.thumb{width:64px;height:64px;border-radius:14px;object-fit:cover;flex:none}
+.noimg{width:64px;height:64px;border-radius:14px;background:#d1fae5;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px}
+</style>
+<script>
+var photoTarget=null;
+var pinp=document.createElement("input");
+pinp.type="file";pinp.accept="image/*";pinp.style.display="none";
+document.body.appendChild(pinp);
+function render(){
+ if(!data)return;
+ var q=document.getElementById("q").value.toLowerCase(),h="";
+ data.sections.forEach(function(s,si){
+  var items=s.items.filter(function(i){return i.name.join(" ").toLowerCase().indexOf(q)>-1});
+  if(!items.length)return;
+  h+="<h2>"+nm(s)+"</h2><div class='card'>";
+  items.forEach(function(i){
+   h+="<div class='row "+(i.available?"":"off")+"'>";
+   h+=i.img?"<img class='thumb' src='"+i.img+"'>":"<div class='noimg'>☕</div>";
+   h+="<div class='info'><div class='name'><b>"+nm(i)+"</b></div>";
+   h+="<div class='unit'>"+(UI[L][i.unit]||i.unit)+"</div>";
+   h+=i.available?"":"<div class='badge'>"+UI[L].off+"</div>";
+   h+="</div><div class='price'>"+i.price+" SAR</div></div>";
+  });
+  h+="</div>";
+ });
+ document.getElementById("menu").innerHTML=h||"<p>No item found</p>";
+ renderPanel();
+}
+function renderPanel(){
+ var el=document.getElementById("panel");
+ if(!admin){el.innerHTML="";return}
+ var h="<div class='admin'><h3>Admin Panel</h3>";
+ h+="<button onclick='addSection()'>+ Section</button>";
+ h+="<button onclick='changePin()'>Change PIN</button>";
+ h+="<button class='alt' onclick='login()'>Close Admin</button>";
+ data.sections.forEach(function(s,si){
+  h+="<hr><b>"+s.name[0]+"</b><br>";
+  h+="<button onclick='renameSection("+si+")'>Rename</button>";
+  h+="<button onclick='addItem("+si+")'>+ Item</button>";
+  h+="<button class='del' onclick='delSection("+si+")'>Delete Section</button>";
+  s.items.forEach(function(i,ii){
+   h+="<div>"+i.name[0]+" - "+i.price+" SAR ";
+   h+="<button onclick='pickPhoto("+si+","+ii+")'>Photo</button>";
+   if(i.img)h+="<button class='alt' onclick='removePhoto("+si+","+ii+")'>Remove Photo</button>";
+   h+="<button class='alt' onclick='editItem("+si+","+ii+")'>Edit</button>";
+   h+="<button class='alt' onclick='toggleItem("+si+","+ii+")'>"+(i.available?"Unavailable":"Available")+"</button>";
+   h+="<button class='del' onclick='delItem("+si+","+ii+")'>Delete</button></div>";
+  });
+ });
+ el.innerHTML=h+"</div>";
+}
+function editItem(si,ii){
+ var i=data.sections[si].items[ii];
+ var n=prompt("Item name",i.name[0]);if(!n)return;
+ var p=prompt("Price SAR",i.price);if(p===null||p==="")return;
+ var u=prompt("Unit: piece / cup / can / bottle",i.unit||"cup");
+ i.name=[n,n,n,n,n];i.price=parseFloat(p);if(u)i.unit=u;save();
+}
+function addItem(si){
+ var n=prompt("Item name");if(!n)return;
+ var p=prompt("Price SAR");if(p===null||p==="")return;
+ var u=prompt("Unit: piece / cup / can / bottle","cup")||"cup";
+ data.sections[si].items.push({name:[n,n,n,n,n],price:parseFloat(p),unit:u,available:true,img:""});save();
+}
+function pickPhoto(si,ii){photoTarget=[si,ii];pinp.value="";pinp.click()}
+pinp.addEventListener("change",function(e){
+ var file=e.target.files[0];if(!file||!photoTarget)return;
+ var img=new Image();
+ img.onload=function(){
+  var c=document.createElement("canvas");
+  var scale=Math.min(1,400/Math.max(img.width,img.height));
+  c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  data.sections[photoTarget[0]].items[photoTarget[1]].img=c.toDataURL("image/jpeg",0.7);
+  save().then(function(){alert("Photo saved")}).catch(function(){alert("Photo too big, try another")});
+ };
+ img.src=URL.createObjectURL(file);
+});
+function removePhoto(si,ii){data.sections[si].items[ii].img="";save()}
+if(data)render();
+</script>
